@@ -63,18 +63,23 @@ const botAvatar = (bot: Bot): React.JSX.Element => (
   <BotAvatar bot={bot} className="size-4 rounded-full" />
 )
 
+type OpenEntry = (
+  entry: ActivityInboxEntry,
+  activate: (signal: AbortSignal, release: () => void) => void
+) => void
+
 type RowProps<Kind extends ActivityInboxEntry['kind']> = {
   entry: Extract<ActivityInboxEntry, { kind: Kind }>
   selected: boolean
   /** Records the row you opened, before it opens: it stays listed and highlighted. */
-  onOpened: (entry: ActivityInboxEntry) => void
+  onOpened: OpenEntry
 }
 
 type EntryRowProps = {
   entry: ActivityInboxEntry
   selected: boolean
-  onOpened: (entry: ActivityInboxEntry) => void
-  onOpenThread: (thread: AgentPaneThread) => void
+  onOpened: OpenEntry
+  onOpenThread: (thread: AgentPaneThread, signal: AbortSignal, release: () => void) => void
 }
 
 function sameEntry(a: ActivityInboxEntry, b: ActivityInboxEntry): boolean {
@@ -133,10 +138,12 @@ export const ActivityInboxEntryRow = React.memo(function ActivityInboxEntryRow({
 }, sameEntryRowProps)
 
 /** The bot's Home on the right, where its Needs you and items are; focus stays where the open put it. */
-function showBotHomePanel(): void {
+function showBotHomePanel(signal: AbortSignal): void {
   const { setRightSidebarTab, setRightSidebarOpen } = useAppStore.getState()
   setRightSidebarTab('bot-activity')
-  setRightSidebarOpen(true)
+  if (!signal.aborted) {
+    setRightSidebarOpen(true)
+  }
 }
 
 function AgentEntryRow({
@@ -144,7 +151,7 @@ function AgentEntryRow({
   selected,
   onOpened,
   onOpenThread
-}: RowProps<'agent'> & { onOpenThread: (thread: AgentPaneThread) => void }): React.JSX.Element {
+}: RowProps<'agent'> & Pick<EntryRowProps, 'onOpenThread'>): React.JSX.Element {
   const { thread, bot } = entry
   const t = useTranslate()
   const { taskTitle, statusLine, workspaceLabel } = activityThreadRowCopy(thread, t)
@@ -159,25 +166,26 @@ function AgentEntryRow({
       context={`${threadAgentStateLabel(thread, t)} · ${where}`}
       badge={entry.todo && !entry.gone ? t('activityInbox.toDo', 'To do') : undefined}
       selected={selected}
-      onOpen={() => {
-        onOpened(entry)
-        // Its pane is closed: the row stays for you to see, but there is nothing to open.
-        if (entry.gone) {
-          return
-        }
-        onOpenThread(thread)
-        // A chat in the bot's own home: the right side is that bot's page, so open the item this chat is
-        // about, else its Home. A workspace nested under the home is no bot page, and an item request
-        // nothing takes would fire later, when the bot next opens.
-        if (bot && findBotByWorkspace([bot], thread.worktree.id) !== null) {
-          const item = botItemForChat(thread, botItemsLastRead(bot))
-          if (item) {
-            openBotItem(bot, item.uid)
-          } else {
-            showBotHomePanel()
+      onOpen={() =>
+        onOpened(entry, (signal, release) => {
+          // Its pane is closed: the row stays for you to see, but there is nothing to open.
+          if (entry.gone) {
+            return
           }
-        }
-      }}
+          onOpenThread(thread, signal, release)
+          // A chat in the bot's own home: the right side is that bot's page, so open the item this chat is
+          // about, else its Home. A workspace nested under the home is no bot page, and an item request
+          // nothing takes would fire later, when the bot next opens.
+          if (!signal.aborted && bot && findBotByWorkspace([bot], thread.worktree.id) !== null) {
+            const item = botItemForChat(thread, botItemsLastRead(bot))
+            if (item) {
+              openBotItem(bot, item.uid, signal)
+            } else {
+              showBotHomePanel(signal)
+            }
+          }
+        })
+      }
     />
   )
 }
@@ -196,14 +204,23 @@ function ItemEntryRow({ entry, selected, onOpened }: RowProps<'item'>): React.JS
       context={`${formatBotItemNumber(item.number)} · ${ask ? plainLine(ask) : t('activityInbox.itemNeedsYou', 'Needs you')}`}
       badge={entry.todo && !entry.gone ? t('activityInbox.toDo', 'To do') : undefined}
       selected={selected}
-      onOpen={() => {
-        onOpened(entry)
-        // Answered since it was listed (it shows as you saw it), or removed: open it only while its bot still has it.
-        if (entry.gone && !botItemLastRead(bot, item.uid)) {
-          return
-        }
-        openBotHomePanelFromSidebar(bot, () => openBotItem(bot, item.uid))
-      }}
+      onOpen={() =>
+        onOpened(entry, (signal) => {
+          // Answered since it was listed (it shows as you saw it), or removed: open it only while its bot still has it.
+          if (entry.gone && !botItemLastRead(bot, item.uid)) {
+            return
+          }
+          openBotHomePanelFromSidebar(
+            bot,
+            () => {
+              if (!signal.aborted) {
+                openBotItem(bot, item.uid, signal)
+              }
+            },
+            signal
+          )
+        })
+      }
     />
   )
 }
@@ -240,13 +257,14 @@ function AccessEntryRow({ entry, selected, onOpened }: RowProps<'access'>): Reac
       // A decision, not news: it stays until you decide it or it expires.
       badge={entry.gone ? undefined : t('activityInbox.toDo', 'To do')}
       selected={selected}
-      onOpen={() => {
-        onOpened(entry)
-        // Answered since you opened it: reviewing it again would bring the closed request back.
-        if (!entry.gone) {
-          reviewAccessRequest(request)
-        }
-      }}
+      onOpen={() =>
+        onOpened(entry, () => {
+          // Answered since you opened it: reviewing it again would bring the closed request back.
+          if (!entry.gone) {
+            reviewAccessRequest(request)
+          }
+        })
+      }
     />
   )
 }
