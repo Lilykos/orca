@@ -21,6 +21,7 @@ import {
   threadAgentStateLabel
 } from '../threads/activity-thread-presentation'
 import type { AgentPaneThread } from '../threads/activity-thread-types'
+import type { ActivityThreadOpen } from '../thread-list/activity-thread-actions'
 import { ActivityInboxRow, RowTimeLeft } from './ActivityInboxRow'
 
 export type ActivityInboxEntry =
@@ -63,10 +64,7 @@ const botAvatar = (bot: Bot): React.JSX.Element => (
   <BotAvatar bot={bot} className="size-4 rounded-full" />
 )
 
-type OpenEntry = (
-  entry: ActivityInboxEntry,
-  activate: (signal: AbortSignal, release: () => void) => void
-) => void
+type OpenEntry = (entry: ActivityInboxEntry, activate: (open: ActivityThreadOpen) => void) => void
 
 type RowProps<Kind extends ActivityInboxEntry['kind']> = {
   entry: Extract<ActivityInboxEntry, { kind: Kind }>
@@ -79,7 +77,7 @@ type EntryRowProps = {
   entry: ActivityInboxEntry
   selected: boolean
   onOpened: OpenEntry
-  onOpenThread: (thread: AgentPaneThread, signal: AbortSignal, release: () => void) => void
+  onOpenThread: (thread: AgentPaneThread, open: ActivityThreadOpen) => void
 }
 
 function sameEntry(a: ActivityInboxEntry, b: ActivityInboxEntry): boolean {
@@ -167,12 +165,13 @@ function AgentEntryRow({
       badge={entry.todo && !entry.gone ? t('activityInbox.toDo', 'To do') : undefined}
       selected={selected}
       onOpen={() =>
-        onOpened(entry, (signal, release) => {
+        onOpened(entry, (open) => {
           // Its pane is closed: the row stays for you to see, but there is nothing to open.
           if (entry.gone) {
             return
           }
-          onOpenThread(thread, signal, release)
+          onOpenThread(thread, open)
+          const { signal } = open
           // A chat in the bot's own home: the right side is that bot's page, so open the item this chat is
           // about, else its Home. A workspace nested under the home is no bot page, and an item request
           // nothing takes would fire later, when the bot next opens.
@@ -205,7 +204,7 @@ function ItemEntryRow({ entry, selected, onOpened }: RowProps<'item'>): React.JS
       badge={entry.todo && !entry.gone ? t('activityInbox.toDo', 'To do') : undefined}
       selected={selected}
       onOpen={() =>
-        onOpened(entry, (signal) => {
+        onOpened(entry, ({ signal }) => {
           // Answered since it was listed (it shows as you saw it), or removed: open it only while its bot still has it.
           if (entry.gone && !botItemLastRead(bot, item.uid)) {
             return

@@ -26,6 +26,7 @@ import { botRefKey } from '@/lib/bot-hosts'
 import { getFocusedAgentPaneKeyForWorktree } from '@/components/sidebar/workspace-card/activity/focused-agent-row-highlight'
 import { useAllAgentPaneThreads } from '../threads/use-agent-pane-threads'
 import { useActivityThreadActionBindings } from '../thread-list/use-activity-thread-action-bindings'
+import type { ActivityThreadOpen } from '../thread-list/activity-thread-actions'
 import type { AgentPaneThread } from '../threads/activity-thread-types'
 import type { Bot } from '../../../../../shared/bot-types'
 import {
@@ -265,7 +266,7 @@ export default function ActivityInbox({
   // own per-item seen mark so the bot's other unread items stay listed and keep lighting the dot. Once every
   // listed Needs you item of that bot is seen, advance the host's mark up to the newest shown event.
   const openEntry = useCallback(
-    (entry: ActivityInboxEntry, activate: (signal: AbortSignal, release: () => void) => void) => {
+    (entry: ActivityInboxEntry, activate: (open: ActivityThreadOpen) => void) => {
       const previous = attemptRef.current
       const attempt = new AbortController()
       const { signal } = attempt
@@ -281,12 +282,14 @@ export default function ActivityInbox({
           attempt.abort()
         }
       }
+      const composer = entry.kind === 'agent' ? new AbortController() : undefined
       setOpened(entry)
       runActivityInboxOpen(
         entry.kind === 'agent' ? rootRef.current : null,
         actionsTarget,
         signal,
         release,
+        () => composer?.abort(),
         () => {
           if (entry.kind === 'agent') {
             markThreadRead(entry.thread)
@@ -306,7 +309,8 @@ export default function ActivityInbox({
             }
           }
           if (!signal.aborted) {
-            activate(signal, release)
+            const composerSignal = composer ? AbortSignal.any([signal, composer.signal]) : signal
+            activate({ signal, composerSignal, release })
           }
         }
       )

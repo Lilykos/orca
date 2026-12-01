@@ -6,7 +6,12 @@ import { scheduleNextFrame } from '@/components/terminal-pane/input/ime/terminal
 import { getOverlayFocusOwners } from '@/lib/overlay-interaction/overlay-focus-ownership'
 import type { NativeChatComposerHandle } from '../native-chat-composer-types'
 import { registerNativeChatPane } from './native-chat-composer-mount'
-import { suppressFloatingWorkspaceRevealFocus } from '@/components/floating-terminal/workspace/floating-workspace-activity-reveal'
+import {
+  activitySurfaceRevealGeneration,
+  activitySurfaceRevealReady,
+  getActivitySurfaceReveal,
+  registerActivitySurfaceReadiness
+} from '@/lib/workspace/activation/activity-surface-reveal'
 import {
   type ComposerFocusText,
   getNativeChatComposerFocusRequestGeneration,
@@ -20,6 +25,7 @@ const mountedComposers = new Set<RefObject<NativeChatComposerHandle | null>>()
 export type NativeChatComposerRevealFocusArgs = {
   /** The tab whose activation re-runs the claim (the terminal tab for a chat view over a TUI). */
   tabId: string
+  worktreeId?: string
   rootRef: RefObject<HTMLElement | null>
   composerRef: RefObject<NativeChatComposerHandle | null>
   isVisible: boolean
@@ -35,6 +41,7 @@ export type NativeChatComposerRevealFocusArgs = {
 /** Retained panes do not remount; claim focus on reveal edges instead. */
 export function useNativeChatComposerRevealFocus({
   tabId,
+  worktreeId,
   rootRef,
   composerRef,
   isVisible,
@@ -155,6 +162,9 @@ export function useNativeChatComposerRevealFocus({
       reclaimIntentRef.current = null
       return
     }
+    const surface = rootRef.current?.closest('[data-floating-terminal-panel]') ? 'floating' : 'main'
+    const reveal = getActivitySurfaceReveal(surface, tabId, worktreeId)
+    activitySurfaceRevealReady(reveal)
     if (claimedRef.current) {
       return
     }
@@ -165,10 +175,8 @@ export function useNativeChatComposerRevealFocus({
     const intent =
       reclaimIntentRef.current?.generation === requestGeneration ? reclaimIntentRef.current : null
     const focusSignal = intent?.signal
-    const activityOwnsReveal = (): boolean =>
-      rootRef.current?.closest('[data-floating-terminal-panel]') != null &&
-      suppressFloatingWorkspaceRevealFocus(tabId)
-    if (!intent && activityOwnsReveal()) {
+    const revealGeneration = activitySurfaceRevealGeneration(surface)
+    if (!intent && reveal) {
       return
     }
     const ownerDocument = rootRef.current?.ownerDocument
@@ -191,10 +199,8 @@ export function useNativeChatComposerRevealFocus({
       reclaimIntentRef.current = null
       stopWatchingUserIntent()
     }
-    if (!focusSignal) {
-      ownerDocument?.addEventListener('pointerdown', cancelForPointer, true)
-      ownerDocument?.addEventListener('keydown', cancelForFocusNavigation, true)
-    }
+    ownerDocument?.addEventListener('pointerdown', cancelForPointer, true)
+    ownerDocument?.addEventListener('keydown', cancelForFocusNavigation, true)
     const claim = (): void => {
       if (cancelled) {
         return
@@ -206,7 +212,7 @@ export function useNativeChatComposerRevealFocus({
       if (
         userInteracted ||
         focusSignal?.aborted ||
-        (!intent && activityOwnsReveal()) ||
+        (!intent && revealGeneration !== activitySurfaceRevealGeneration(surface)) ||
         getOverlayFocusOwners(rootRef.current ?? undefined).length > 0
       ) {
         finish()
@@ -251,5 +257,22 @@ export function useNativeChatComposerRevealFocus({
       cancelled = true
       stopWatchingUserIntent()
     }
-  }, [composerReady, composerRef, reclaimCount, revealed, rootRef, scheduleFrame, tabId])
+  }, [
+    composerReady,
+    composerRef,
+    reclaimCount,
+    revealed,
+    rootRef,
+    scheduleFrame,
+    tabId,
+    worktreeId
+  ])
+
+  useEffect(() => {
+    if (!revealed || !composerReady) {
+      return undefined
+    }
+    const surface = rootRef.current?.closest('[data-floating-terminal-panel]') ? 'floating' : 'main'
+    return registerActivitySurfaceReadiness(surface, tabId, worktreeId)
+  }, [composerReady, revealed, rootRef, tabId, worktreeId])
 }
