@@ -37,6 +37,7 @@ import { AutomationOwnerConflictNotice } from '../hosts/AutomationOwnerConflictN
 import type { AutomationActionNotice } from '../hosts/automation-row-action-dispatch'
 import type { AutomationHostRecoveryAction } from '../hosts/automation-host-status-descriptors'
 import type { AutomationCreateDestinationControl } from './use-automation-create-destination'
+import { AutomationAgentHint } from './AutomationAgentHint'
 import { AutomationEditorDialogFooter } from './AutomationEditorDialogFooter'
 import { AutomationEditorDialogHeader } from './AutomationEditorDialogHeader'
 import { getAutomationPromptEditorRoot } from './AutomationEditorPromptEditor'
@@ -247,6 +248,9 @@ export function AutomationEditorDialog({
             setTemplateOpen(false)
           }}
         />
+        {isCreateMode ? (
+          <AutomationAgentHint className="border-b border-border/50 px-5 py-2" />
+        ) : null}
 
         <div className="flex min-h-0 flex-1 flex-col scrollbar-sleek @max-[35rem]:overflow-y-auto @min-[35rem]:flex-row">
           <AutomationEditorPromptSection
