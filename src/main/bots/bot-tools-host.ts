@@ -86,7 +86,7 @@ export function codexSession<T>(
 /** The tools the bot gets from its owner's own Claude Code or Codex config; none read for another agent. */
 export async function inheritedTools(cli: BotToolsHome): Promise<BotInheritedTool[]> {
   if (cli.agent === 'claude') {
-    return await readClaudeInheritedTools(cli.accountHome)
+    return cli.isolatedAgentConfig ? [] : await readClaudeInheritedTools(cli.accountHome)
   }
   if (cli.agent !== 'codex') {
     return []
@@ -108,7 +108,8 @@ export async function listBotTools(cli: BotToolsHome): Promise<BotTools> {
   return {
     agent: cli.agent,
     own: await listedBotOwnTools(servers, cli.folder),
-    inherited
+    inherited,
+    ...(cli.isolatedAgentConfig ? { isolatedAgentConfig: true } : {})
   }
 }
 

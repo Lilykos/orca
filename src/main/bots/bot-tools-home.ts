@@ -12,6 +12,8 @@ export type BotToolsFolder = {
   hostMcpServers?: boolean
   /** Host-MCP revocation generation captured alongside `hostMcpServers` so a disable wins over awaits. */
   hostRevocationGeneration?: number
+  /** Claude: the bot skips its owner's own Claude config, so it inherits none of its tools. */
+  isolatedAgentConfig?: boolean
 }
 
 /** The agent CLI a Claude Code or Codex bot's turns run, as the host would launch it now. */

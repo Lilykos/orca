@@ -33,6 +33,7 @@ import {
   linkedSkillProjects
 } from './bot-skill-projects'
 import { linkedSkillsSection, NO_LINKED_SKILLS } from '../native-chat/native-chat-skill-roots'
+import { withBotIsolation } from './bot-isolated-orca-skills'
 import type { Repo } from '../../shared/repository/repo-types'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import {
@@ -186,7 +187,7 @@ export function botStructuredSessionWiring(deps: {
       botLinkedSkillsFolder(bot.id),
       disabled
     )
-    return { linked, ids, disabled }
+    return { linked: withBotIsolation(bot, linked), ids, disabled }
   }
   const mentions = createBotSessionMentions({
     botById,
@@ -290,7 +291,7 @@ export function botStructuredSessionWiring(deps: {
         console.warn('[bots] linked project skills could not be prepared', bot.id, error)
         launchScans.delete(record.sessionId)
         liveSkills.delete(record.sessionId)
-        return NO_LINKED_SKILLS
+        return withBotIsolation(bot, NO_LINKED_SKILLS)
       }
     },
     turnContext: {

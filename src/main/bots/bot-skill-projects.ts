@@ -125,7 +125,10 @@ function skillLinks(skills: readonly ScannedSkill[]): Map<string, string> {
 
 /** Makes one skills folder hold exactly these links, in place, so an agent watching it sees the
  *  change; anything there that isn't a link is left alone. */
-async function syncLinks(skillsDir: string, links: ReadonlyMap<string, string>): Promise<void> {
+export async function syncLinks(
+  skillsDir: string,
+  links: ReadonlyMap<string, string>
+): Promise<void> {
   await mkdir(skillsDir, { recursive: true })
   const present = new Set<string>()
   for (const entry of await readdir(skillsDir, { withFileTypes: true })) {
@@ -161,7 +164,7 @@ const syncing = new Map<string, Promise<unknown>>()
 
 /** One scan-and-sync per folder at a time, in call order, so an older scan never lands over a
  *  newer one's links. */
-function serialized<T>(folder: string, run: () => Promise<T>): Promise<T> {
+export function serialized<T>(folder: string, run: () => Promise<T>): Promise<T> {
   const next = (syncing.get(folder) ?? Promise.resolve()).catch(() => {}).then(run)
   syncing.set(folder, next)
   return next.finally(() => {

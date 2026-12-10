@@ -65,16 +65,16 @@ const botToolSignInFolder = (botId: string): string =>
 export async function botToolsHome(runtime: OrcaRuntimeService, bot: Bot): Promise<BotToolsHome> {
   const bots = runtime.bots.list()
   const current = bots.find((entry) => entry.id === bot.id)
-  const agent = bot.agent
-  return toolsHomeFor(runtime, agent, {
+  return toolsHomeFor(runtime, bot.agent, {
     botId: bot.id,
     folder: botHomeFolder(bot),
     signInFolder: botToolSignInFolder(bot.id),
     // Sample live opt-in alongside hostRevocationGeneration so a stale Bot snapshot can't restore a revoked grant.
     hostMcpServers: current?.hostMcpServers === true,
     hostRevocationGeneration: botToolRelay.hostRevocationGeneration(bot.id),
+    isolatedAgentConfig: current?.isolatedAgentConfig === true,
     otherBotFolders: bots
-      .filter((other) => other.id !== bot.id && other.agent === agent)
+      .filter((other) => other.id !== bot.id && other.agent === bot.agent)
       .map((other) => botHomeFolder(other))
   })
 }

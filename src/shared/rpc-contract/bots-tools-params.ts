@@ -43,6 +43,10 @@ export const BotToolsSetHostMcpServers = lazyZodSchema(() =>
   z.strictObject({ ...Target, enabled: z.boolean() })
 )
 
+export const BotToolsSetIsolatedAgentConfig = lazyZodSchema(() =>
+  z.strictObject({ ...Target, enabled: z.boolean() })
+)
+
 // The address a sign-in's browser ended on, for a host the browser couldn't reach.
 export const BotToolFinishSignIn = lazyZodSchema(() =>
   z.object({

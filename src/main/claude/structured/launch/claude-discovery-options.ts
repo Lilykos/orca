@@ -4,6 +4,8 @@ import type { NativeChatSkillRoot } from '../../../native-chat/native-chat-skill
 import { claudeStructuredLaunchArgs } from './claude-structured-launch-args'
 
 export const CLAUDE_DEFAULT_SETTING_SOURCES = ['user', 'project', 'local'] as const
+/** A bot that skips its host's user-level config: no user skills, plugins or MCP servers. */
+export const CLAUDE_ISOLATED_SETTING_SOURCES = ['project', 'local'] as const
 
 /** Shaped as the SDK takes them; a launch's own `extraArgs` go on top of the configured ones. */
 export type ClaudeDiscoveryOptions = {
@@ -11,6 +13,8 @@ export type ClaudeDiscoveryOptions = {
   /** Only the visuals plugin; absent when it doesn't load, as the SDK's default. */
   plugins?: { type: 'local'; path: string }[]
   settingSources: (typeof CLAUDE_DEFAULT_SETTING_SOURCES)[number][]
+  /** Only the servers Orca passes; set for an isolated bot. */
+  strictMcpConfig?: true
   extraArgs: Record<string, string | null>
 }
 
@@ -22,6 +26,8 @@ export function claudeDiscoveryOptions(input: {
    *  chat's own scratch folder, for its launch only, which holds the chat's output, not skills. */
   visuals?: { pluginDir: string | null; scratchDirectory?: string } | null
   linkedRoot?: NativeChatSkillRoot | null
+  /** The bot skips its host's user-level config; Orca's own skills load from this folder. */
+  isolated?: { orcaSkillsFolder: string } | null
 }): ClaudeDiscoveryOptions {
   const configured = claudeStructuredLaunchArgs(input.configuredArgs)
   return {
@@ -31,12 +37,16 @@ export function claudeDiscoveryOptions(input: {
       ...(input.visuals?.scratchDirectory ? [input.visuals.scratchDirectory] : []),
       // The bot's skill-only folder, even empty: Claude loads its .claude/skills links and picks up
       // later ones (checked on 2.1.319), and it holds no project settings, plugins or commands.
-      ...(input.linkedRoot ? [input.linkedRoot.pluginDir] : [])
+      ...(input.linkedRoot ? [input.linkedRoot.pluginDir] : []),
+      ...(input.isolated ? [input.isolated.orcaSkillsFolder] : [])
     ],
     ...(input.visuals?.pluginDir
       ? { plugins: [{ type: 'local' as const, path: input.visuals.pluginDir }] }
       : {}),
-    settingSources: [...CLAUDE_DEFAULT_SETTING_SOURCES],
+    settingSources: input.isolated
+      ? [...CLAUDE_ISOLATED_SETTING_SOURCES]
+      : [...CLAUDE_DEFAULT_SETTING_SOURCES],
+    ...(input.isolated ? { strictMcpConfig: true as const } : {}),
     extraArgs: configured.extraArgs
   }
 }
@@ -49,6 +59,7 @@ export function claudeDiscoveryArgs(options: ClaudeDiscoveryOptions): string[] {
     ),
     ...options.additionalDirectories.flatMap((directory) => ['--add-dir', directory]),
     ...(options.plugins ?? []).flatMap((plugin) => ['--plugin-dir', plugin.path]),
-    `--setting-sources=${options.settingSources.join(',')}`
+    `--setting-sources=${options.settingSources.join(',')}`,
+    ...(options.strictMcpConfig ? ['--strict-mcp-config'] : [])
   ]
 }

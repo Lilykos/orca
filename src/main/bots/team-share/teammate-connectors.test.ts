@@ -296,6 +296,7 @@ it('shares the agent’s own connector methods by its id alone, and none of the 
     'bots.tools.problems',
     'bots.tools.remove',
     'bots.tools.setHostMcpServers',
+    'bots.tools.setIsolatedAgentConfig',
     'bots.tools.signIn.start',
     'bots.tools.signInStatus',
     'bots.tools.update',

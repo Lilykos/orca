@@ -29,6 +29,10 @@ import { CLAUDE_DEFAULT_SETTING_SOURCES, claudeDiscoveryOptions } from './claude
 import { claudeInChromeDefaultArgs } from '../../configuration/claude-in-chrome-default'
 import { claudeConfigDirEnvPatch } from './claude-config-dir-pin'
 import { claudeOwnServerNames } from '../../../bots/bot-tools-claude'
+import {
+  claudeUserSkillsFolder,
+  linkIsolatedOrcaSkills
+} from '../../../bots/bot-isolated-orca-skills'
 import { forgetClaudeNeedsAuth } from '../../configuration/claude-needs-auth-cache'
 import {
   deliverHostMcpServers,
@@ -180,7 +184,8 @@ export function claudeStructuredLaunchPart(
         pluginDir: visuals.pluginDir,
         scratchDirectory: visuals.visuals.folder
       },
-      linkedRoot: linked.root
+      linkedRoot: linked.root,
+      isolated: linked.isolated ?? null
     })
     const permission = claudeStructuredPermissionOptions(basis.permissionMode ?? 'ask')
     // --resume fails without a transcript; --session-id collides with an existing one.
@@ -235,6 +240,12 @@ export function claudeStructuredLaunchPart(
     const launchHome = accountRecipe.home
     // Read the config of the account directory the spawn pins, as session acquisition does.
     const launchEnv = { ...baseEnv, ...claudeConfigDirEnvPatch(launchHome, { env: baseEnv }) }
+    if (linked.isolated) {
+      await linkIsolatedOrcaSkills(
+        linked.isolated.orcaSkillsFolder,
+        claudeUserSkillsFolder(launchEnv.CLAUDE_CONFIG_DIR)
+      )
+    }
     const chromeArgs = await claudeInChromeDefaultArgs(launchEnv, [...prefixArgs, ...launchArgs])
     const resumesTranscript = resumedWithoutRouter ?? (await resumes(launchHome))
     if (fork?.throughEntryId && !resumesTranscript) {
@@ -249,8 +260,11 @@ export function claudeStructuredLaunchPart(
     // Refused, no host server reaches Claude, so none is recorded as Orca's or leaks its token.
     const offered = refused.mcpConfig ? tools.beside(tools.hostNames).tools : tools
     // The host list's servers the launch account's own Claude config doesn't already name.
+    // Isolated, Claude loads none of its own config's servers, so none is skipped as already there.
     const delivered = await deliverHostMcpServers(record.sessionId, 'Claude Code', offered, () =>
-      claudeOwnServerNames(launchEnv.CLAUDE_CONFIG_DIR?.trim() || null, cwd)
+      linked.isolated
+        ? Promise.resolve([])
+        : claudeOwnServerNames(launchEnv.CLAUDE_CONFIG_DIR?.trim() || null, cwd)
     )
     void forgetClaudeNeedsAuth(launchHome, delivered.hostNames)
     return {

@@ -14,6 +14,10 @@ import {
   claudeManagedSettingsRefuse
 } from '../claude/cli-capabilities/claude-cli-flag-support'
 import {
+  CLAUDE_DEFAULT_SETTING_SOURCES,
+  CLAUDE_ISOLATED_SETTING_SOURCES
+} from '../claude/structured/launch/claude-discovery-options'
+import {
   claudeMcpServersDelivery,
   learnClaudeMcpServersDeliveryRefusal
 } from '../claude/structured/launch/claude-structured-launch-flags'
@@ -43,7 +47,9 @@ export async function claudeBotToolProblems(
     cwd: cli.folder,
     env: cli.env,
     options: {
-      settingSources: ['user', 'project', 'local'],
+      ...(cli.isolatedAgentConfig
+        ? { settingSources: [...CLAUDE_ISOLATED_SETTING_SOURCES], strictMcpConfig: true }
+        : { settingSources: [...CLAUDE_DEFAULT_SETTING_SOURCES] }),
       settings: { disableAllHooks: true },
       mcpServers: claudeLaunchServers(tools),
       mcpServersDelivery

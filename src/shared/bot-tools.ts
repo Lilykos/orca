@@ -207,6 +207,8 @@ export type BotTools = {
   inherited: BotInheritedTool[]
   /** Whether its sessions also take the host's MCP server list; absent from an older host. */
   hostMcpServers?: boolean
+  /** Whether its Claude sessions skip the host user's Claude config; absent from an older host. */
+  isolatedAgentConfig?: boolean
   /** The workspace key this host uses to scope host MCP servers for this bot; absent from older hosts. */
   hostMcpWorkspaceKey?: string
 }

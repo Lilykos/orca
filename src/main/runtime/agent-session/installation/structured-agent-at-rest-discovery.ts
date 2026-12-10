@@ -10,6 +10,10 @@ import {
   claudeDiscoveryOptions
 } from '../../../claude/structured/launch/claude-discovery-options'
 import { claudeTakesPluginDirs } from '../../../claude/structured/launch/claude-structured-launch-flags'
+import {
+  claudeUserSkillsFolder,
+  linkIsolatedOrcaSkills
+} from '../../../bots/bot-isolated-orca-skills'
 import { codexSkillRoots } from '../../../codex/structured/launch/codex-structured-skill-roots'
 import type { StructuredAgentSessionRuntimeDeps } from './structured-agent-session-runtime-contract'
 
@@ -44,12 +48,19 @@ export function claudeAtRestDiscovery(deps: AtRestDiscoveryDeps) {
       deps.resolveLaunchArgs('claude')
     ])
     const plugins = visuals && (await claudeTakesPluginDirs(deps.claudeCliFlags, launch))
+    if (linked.isolated) {
+      await linkIsolatedOrcaSkills(
+        linked.isolated.orcaSkillsFolder,
+        claudeUserSkillsFolder(launch.env.CLAUDE_CONFIG_DIR)
+      )
+    }
     return claudeDiscoveryArgs(
       claudeDiscoveryOptions({
         configuredArgs,
         attachmentDirectory: agentSessionAttachmentStoreRoot(deps.stateDirectory),
         visuals: visuals && { pluginDir: plugins ? visuals.pluginDir : null },
-        linkedRoot: linked.root
+        linkedRoot: linked.root,
+        isolated: linked.isolated ?? null
       })
     )
   }

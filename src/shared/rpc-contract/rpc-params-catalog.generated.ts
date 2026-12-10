@@ -321,7 +321,8 @@ import {
   BotToolTarget,
   BotToolUpdate,
   BotToolsList,
-  BotToolsSetHostMcpServers
+  BotToolsSetHostMcpServers,
+  BotToolsSetIsolatedAgentConfig
 } from './bots-tools-params'
 import { BotWorkForget, BotWorkList } from './bots-work-params'
 import {
@@ -1624,6 +1625,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.tools.problems': BotToolProblems,
   'bots.tools.remove': BotToolTarget,
   'bots.tools.setHostMcpServers': BotToolsSetHostMcpServers,
+  'bots.tools.setIsolatedAgentConfig': BotToolsSetIsolatedAgentConfig,
   'bots.tools.signIn.cancel': BotToolSignInFlow,
   'bots.tools.signIn.finish': BotToolSignInFinish,
   'bots.tools.signIn.start': BotToolSignInStart,
