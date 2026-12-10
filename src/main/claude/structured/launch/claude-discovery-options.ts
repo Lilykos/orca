@@ -27,7 +27,7 @@ export function claudeDiscoveryOptions(input: {
   visuals?: { pluginDir: string | null; scratchDirectory?: string } | null
   linkedRoot?: NativeChatSkillRoot | null
   /** The bot skips its host's user-level config; Orca's own skills load from this folder. */
-  isolated?: { orcaSkillsFolder: string } | null
+  isolated?: { orcaSkillsFolder: string; settings: string } | null
 }): ClaudeDiscoveryOptions {
   const configured = claudeStructuredLaunchArgs(input.configuredArgs)
   return {
@@ -47,7 +47,9 @@ export function claudeDiscoveryOptions(input: {
       ? [...CLAUDE_ISOLATED_SETTING_SOURCES]
       : [...CLAUDE_DEFAULT_SETTING_SOURCES],
     ...(input.isolated ? { strictMcpConfig: true as const } : {}),
-    extraArgs: configured.extraArgs
+    extraArgs: input.isolated
+      ? { ...configured.extraArgs, settings: input.isolated.settings }
+      : configured.extraArgs
   }
 }
 

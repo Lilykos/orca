@@ -3,11 +3,12 @@
 // this folder links in just those, for Claude to load as an added directory.
 import { homedir } from 'node:os'
 import { join, sep } from 'node:path'
-import { readdir, realpath } from 'node:fs/promises'
+import { readdir, readFile, realpath } from 'node:fs/promises'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import type { Bot } from '../../shared/bot-types'
 import type { LinkedSkills } from '../native-chat/native-chat-skill-roots'
+import { claudeStructuredLaunchArgs } from '../claude/structured/launch/claude-structured-launch-args'
 import { serialized, syncLinks } from './bot-skill-projects'
 
 let bundledNames: Promise<ReadonlySet<string>> | null = null
@@ -80,4 +81,38 @@ export function linkIsolatedOrcaSkills(
       await orcaSkillsIn(claudeSkillsFolder, pluginsFolder)
     )
   )
+}
+
+/** Claude's ancestor walk ignores setting sources, so a bot home under HOME still loads these. */
+async function hostClaudeMdExcludes(home: string): Promise<string[]> {
+  const homes = new Set([home, await realpath(home).catch(() => home)])
+  return [...homes].flatMap((dir) => [join(dir, 'CLAUDE.md'), join(dir, '.claude', 'CLAUDE.md')])
+}
+
+/** The launch's `--settings` with the host's CLAUDE.md files excluded, merged into the user's own
+ *  `--settings`, which would otherwise replace ours. */
+export async function isolatedClaudeSettings(
+  configuredArgs: readonly string[],
+  home = homedir()
+): Promise<string> {
+  const existing = claudeStructuredLaunchArgs(configuredArgs).extraArgs.settings
+  let base: Record<string, unknown> = {}
+  if (existing) {
+    try {
+      const text = existing.trimStart().startsWith('{')
+        ? existing
+        : await readFile(existing, 'utf8')
+      const parsed: unknown = JSON.parse(text)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        base = Object.fromEntries(Object.entries(parsed))
+      }
+    } catch {
+      // Unreadable settings are dropped: isolation wins over a settings file we can't merge.
+    }
+  }
+  const prior = Array.isArray(base.claudeMdExcludes) ? base.claudeMdExcludes : []
+  return JSON.stringify({
+    ...base,
+    claudeMdExcludes: [...prior, ...(await hostClaudeMdExcludes(home))]
+  })
 }

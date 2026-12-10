@@ -12,6 +12,7 @@ import {
 import { claudeTakesPluginDirs } from '../../../claude/structured/launch/claude-structured-launch-flags'
 import {
   claudeUserSkillsFolder,
+  isolatedClaudeSettings,
   linkIsolatedOrcaSkills
 } from '../../../bots/bot-isolated-orca-skills'
 import { codexSkillRoots } from '../../../codex/structured/launch/codex-structured-skill-roots'
@@ -60,7 +61,9 @@ export function claudeAtRestDiscovery(deps: AtRestDiscoveryDeps) {
         attachmentDirectory: agentSessionAttachmentStoreRoot(deps.stateDirectory),
         visuals: visuals && { pluginDir: plugins ? visuals.pluginDir : null },
         linkedRoot: linked.root,
-        isolated: linked.isolated ?? null
+        isolated: linked.isolated
+          ? { ...linked.isolated, settings: await isolatedClaudeSettings(configuredArgs) }
+          : null
       })
     )
   }

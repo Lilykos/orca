@@ -16,12 +16,14 @@ describe('claudeDiscoveryOptions', () => {
     const options = claudeDiscoveryOptions({
       configuredArgs: [],
       linkedRoot,
-      isolated: { orcaSkillsFolder: '/orca/bot-orca-skills/a' }
+      isolated: { orcaSkillsFolder: '/orca/bot-orca-skills/a', settings: '{"x":1}' }
     })
     expect(options.settingSources).toEqual(['project', 'local'])
     expect(options.strictMcpConfig).toBe(true)
     expect(options.additionalDirectories).toEqual(['/bots/a', '/orca/bot-orca-skills/a'])
     expect(claudeDiscoveryArgs(options)).toEqual([
+      '--settings',
+      '{"x":1}',
       '--add-dir',
       '/bots/a',
       '--add-dir',

@@ -31,6 +31,7 @@ import { claudeConfigDirEnvPatch } from './claude-config-dir-pin'
 import { claudeOwnServerNames } from '../../../bots/bot-tools-claude'
 import {
   claudeUserSkillsFolder,
+  isolatedClaudeSettings,
   linkIsolatedOrcaSkills
 } from '../../../bots/bot-isolated-orca-skills'
 import { forgetClaudeNeedsAuth } from '../../configuration/claude-needs-auth-cache'
@@ -185,7 +186,9 @@ export function claudeStructuredLaunchPart(
         scratchDirectory: visuals.visuals.folder
       },
       linkedRoot: linked.root,
-      isolated: linked.isolated ?? null
+      isolated: linked.isolated
+        ? { ...linked.isolated, settings: await isolatedClaudeSettings(launchArgs) }
+        : null
     })
     const permission = claudeStructuredPermissionOptions(basis.permissionMode ?? 'ask')
     // --resume fails without a transcript; --session-id collides with an existing one.

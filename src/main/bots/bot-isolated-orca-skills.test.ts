@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { linkIsolatedOrcaSkills } from './bot-isolated-orca-skills'
+import { isolatedClaudeSettings, linkIsolatedOrcaSkills } from './bot-isolated-orca-skills'
 
 let root = ''
 
@@ -38,5 +38,30 @@ describe('linkIsolatedOrcaSkills', () => {
     await rm(join(userSkills, 'orca-cli'))
     await linkIsolatedOrcaSkills(folder, userSkills, plugins)
     expect((await readdir(linked)).toSorted()).toEqual(['fishbone', 'orchestration'])
+  })
+})
+
+describe('isolatedClaudeSettings', () => {
+  it("excludes the host's CLAUDE.md files and keeps the user's own settings and excludes", async () => {
+    root = await mkdtemp(join(tmpdir(), 'iso-settings-'))
+    const home = await realpath(root)
+    const link = join(root, 'link')
+    await symlink(home, link)
+    const merged = JSON.parse(
+      await isolatedClaudeSettings(
+        ['--settings', '{"model":"x","claudeMdExcludes":["/mine/CLAUDE.md"]}'],
+        link
+      )
+    )
+    expect(merged).toEqual({
+      model: 'x',
+      claudeMdExcludes: [
+        '/mine/CLAUDE.md',
+        join(link, 'CLAUDE.md'),
+        join(link, '.claude', 'CLAUDE.md'),
+        join(home, 'CLAUDE.md'),
+        join(home, '.claude', 'CLAUDE.md')
+      ]
+    })
   })
 })
