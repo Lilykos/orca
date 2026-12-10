@@ -12,6 +12,7 @@ import {
 } from '../../../orca-profiles/project-transfer/profile-project-session-state'
 import {
   getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
@@ -96,7 +97,8 @@ export class RepoLifecycleOperations {
     return getRepoOrderOperations(this).reorderReposForHost(orderedIds, hostId)
   }
 
-  removeProjectForHost(target: RepoHostTarget): void {
+  /** `hostScoped` limits metadata and session pruning to the target host, sparing same-ID records on other hosts. */
+  removeProjectForHost(target: RepoHostTarget, options?: { hostScoped?: boolean }): void {
     const id = target.id
     const hostId = getRepoExecutionHostId(target)
     const repoRemoved = this[repoLifecycleOperationsContext].runtime.state.repos.some(
@@ -121,18 +123,24 @@ export class RepoLifecycleOperations {
     syncProjectHostSetupCompatibilityState(this)
     // Paired repos may be absent locally while same-ID rows remain on another host; prune only this host.
     const pairedHost = parseExecutionHostId(hostId)?.kind === 'runtime'
-    pruneWorktreeStateForRepo(this, id, idStillPresent || pairedHost ? hostId : null)
-    if (!idStillPresent && !pairedHost) {
+    // hostScoped spares same-ID records on other hosts, like a paired host's removal.
+    const scopeToHost = pairedHost || options?.hostScoped === true
+    pruneWorktreeStateForRepo(this, id, idStillPresent || scopeToHost ? hostId : null)
+    // The legacy local session belongs to the local host alone.
+    const clearsLocalSession = !pairedHost && (!scopeToHost || hostId === LOCAL_EXECUTION_HOST_ID)
+    if (!idStillPresent && clearsLocalSession) {
       this[repoLifecycleOperationsContext].runtime.state.workspaceSession = removeLocalRepoSession(
         this[repoLifecycleOperationsContext].runtime.state.workspaceSession,
         id
       )
+    }
+    if (!idStillPresent && !scopeToHost) {
       this[repoLifecycleOperationsContext].runtime.state.workspaceSessionsByHostId =
         removeRepoFromHostWorkspaceSessions(
           this[repoLifecycleOperationsContext].runtime.state.workspaceSessionsByHostId,
           id
         )
-    } else if (pairedHost) {
+    } else if (scopeToHost) {
       const session =
         this[repoLifecycleOperationsContext].runtime.state.workspaceSessionsByHostId?.[hostId]
       if (session) {
