@@ -1,10 +1,17 @@
+import { mkdir } from 'node:fs/promises'
+import { overlayLaunchEnvironment } from '../../../shared/shell/launch/environment-overlay'
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import type { PrepareNativeChatVisuals } from '../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { resolveProviderChildEnv } from '../../provider-process/provider-process-launch'
 import type { AcpLaunchSpec } from './acp-launch-contract'
 import type { AcpSkillRootsLaunch } from './acp-skill-roots'
 import type { LinkedSkills, NativeChatSkillRoot } from '../../native-chat/native-chat-skill-roots'
-import { linkIsolatedAgentsSkills } from '../../bots/bot-isolated-orca-skills'
+import {
+  isolatedAgentConfigFolder,
+  linkIsolatedAgentsSkills,
+  orcaBundledSkillNames
+} from '../../bots/bot-isolated-orca-skills'
+import { NATIVE_CHAT_VISUALS_SKILL_NAME } from '../../native-chat/conversation-files/native-chat-visuals-skill-location'
 
 export type AcpLaunchVisualsDeps = {
   prepareVisuals?: PrepareNativeChatVisuals
@@ -92,4 +99,30 @@ export async function args(
       mcpServerNames
     })
   ]
+}
+
+/** The launch environment with the skill roots' own variables, and an isolated bot's, laid over it. */
+export async function env(
+  spec: AcpLaunchSpec,
+  linked: LinkedSkills,
+  skill: AcpSkillRootsLaunch | null,
+  base: { env: Readonly<Record<string, string>>; envToDelete: readonly string[] },
+  inherited: NodeJS.ProcessEnv
+): Promise<{ env: Record<string, string>; envToDelete: string[] }> {
+  if (!linked.isolated || !spec.isolatedEnv) {
+    return overlayLaunchEnvironment(base, process.platform, skill?.env)
+  }
+  const configDir = isolatedAgentConfigFolder(linked.isolated.orcaSkillsFolder)
+  await mkdir(configDir, { recursive: true })
+  const view = childEnvironmentView(base.env, inherited, base.envToDelete)
+  const isolated = spec.isolatedEnv({
+    configDir,
+    inlineConfig: skill?.env?.OPENCODE_CONFIG_CONTENT ?? view.OPENCODE_CONFIG_CONTENT,
+    skillNames: [
+      ...(await orcaBundledSkillNames()),
+      NATIVE_CHAT_VISUALS_SKILL_NAME,
+      ...linked.projects.flatMap((project) => project.skills.map((entry) => entry.name))
+    ]
+  })
+  return overlayLaunchEnvironment(base, process.platform, skill?.env, isolated)
 }

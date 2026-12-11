@@ -243,6 +243,13 @@ export type AcpLaunchSpec = {
     skillsFolders: readonly string[]
     mcpServerNames: readonly string[]
   }) => string[]
+  /** Environment that does the same through the agent's own variables; `configDir` is a folder of
+   *  the bot's own, empty at first, and `skillNames` are the skills of Orca's to keep. */
+  isolatedEnv?: (input: {
+    configDir: string
+    inlineConfig: string | undefined
+    skillNames: readonly string[]
+  }) => Record<string, string>
   /** The agent's own MCP servers to pass at session open (for agents that omit or skip them in ACP). */
   ownMcpServers?: AcpOwnMcpServersLoader
   /** Deliver synced host-list bridge entries directly at session open and silence the synced file bridges. */

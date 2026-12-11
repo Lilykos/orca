@@ -14,7 +14,7 @@ import { serialized, syncLinks } from './bot-skill-projects'
 let bundledNames: Promise<ReadonlySet<string>> | null = null
 
 // Loaded on first use: the sources carry every bundled SKILL.md.
-function orcaBundledSkillNames(): Promise<ReadonlySet<string>> {
+export function orcaBundledSkillNames(): Promise<ReadonlySet<string>> {
   bundledNames ??= import('../skills/bundled-skill-install/bundled-skill-sources').then(
     ({ BUNDLED_SKILL_SOURCES }) =>
       new Set(BUNDLED_SKILL_SOURCES.flatMap((source) => [source.name, ...(source.aliases ?? [])]))
@@ -91,6 +91,11 @@ export function sharedAgentsSkillsFolder(home = homedir()): string {
 /** The skills folder an isolated non-Claude agent loads, holding only Orca's skills. */
 export function isolatedAgentsSkillsFolder(botFolder: string): string {
   return join(botFolder, '.agents', 'skills')
+}
+
+/** The folder an isolated bot's agent keeps its own config in, instead of its host user's. */
+export function isolatedAgentConfigFolder(botFolder: string): string {
+  return join(botFolder, 'agent-config')
 }
 
 /** Brings the bot's agents skills folder to exactly Orca's skills from the shared agents folder. */
