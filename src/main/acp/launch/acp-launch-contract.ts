@@ -250,6 +250,11 @@ export type AcpLaunchSpec = {
     inlineConfig: string | undefined
     skillNames: readonly string[]
   }) => Record<string, string>
+  /** Fills an isolated bot's `configDir` with what of the host's config the bot still needs. */
+  prepareIsolatedConfig?: (input: {
+    configDir: string
+    env: Readonly<Record<string, string>>
+  }) => Promise<void>
   /** The agent's own MCP servers to pass at session open (for agents that omit or skip them in ACP). */
   ownMcpServers?: AcpOwnMcpServersLoader
   /** Deliver synced host-list bridge entries directly at session open and silence the synced file bridges. */

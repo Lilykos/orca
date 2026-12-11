@@ -115,6 +115,7 @@ export async function env(
   const configDir = isolatedAgentConfigFolder(linked.isolated.orcaSkillsFolder)
   await mkdir(configDir, { recursive: true })
   const view = childEnvironmentView(base.env, inherited, base.envToDelete)
+  await spec.prepareIsolatedConfig?.({ configDir, env: view })
   const isolated = spec.isolatedEnv({
     configDir,
     inlineConfig: skill?.env?.OPENCODE_CONFIG_CONTENT ?? view.OPENCODE_CONFIG_CONTENT,

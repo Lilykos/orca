@@ -16,6 +16,7 @@ import { openCodeModelConfigFiles } from '../../opencode/model-launch/opencode-m
 import { readOpenCodeConfigModelEfforts } from '../../opencode/model-launch/opencode-config-model-efforts'
 
 import { agentSessionSetupFor } from '../../../shared/agent-session/lifecycle/launch/agent-session-setup-commands'
+import { writeIsolatedOpenCodeConfig } from '../../opencode/opencode-isolated-config'
 import { ompIsolatedArgs, openCodeIsolatedEnv } from './acp-isolated-args'
 import { loadGrokSkillRoots, loadOmpSkillRoots, loadOpenCodeSkillRoots } from './acp-skill-roots'
 import {
@@ -115,6 +116,7 @@ function openCodeLaunchSpec(
     modelConfigEfforts: readOpenCodeConfigModelEfforts,
     skillRoots: loadOpenCodeSkillRoots,
     isolatedEnv: openCodeIsolatedEnv,
+    prepareIsolatedConfig: ({ configDir, env }) => writeIsolatedOpenCodeConfig(configDir, env),
     instructions: deliverOpenCodeInstructions,
     compaction: true,
     assertCopyLaunchArgs: assertOpenCodeCopyUsesLocalStore,
