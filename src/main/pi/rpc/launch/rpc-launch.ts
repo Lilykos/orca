@@ -7,6 +7,7 @@ import {
   withNativeChatVisualsEnv,
   type NativeChatVisualsLaunch
 } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
+import { piIsolatedArgs, type PiIsolation } from './pi-isolated-args'
 import type { ProviderProcessLaunch } from '../../../provider-process/provider-process-launch'
 import { toolFreeSession, type ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
 import { compareAppVersions } from '../../../../shared/app-lifecycle/identity/app-version'
@@ -30,6 +31,8 @@ export type PiRpcLaunchOptions = {
   instructionsFile?: string
   /** Skill folders loaded beside Pi's own. */
   skillDirs?: readonly string[]
+  /** Set for an isolated bot: Pi skips the host's skills, extensions, context files and MCP servers. */
+  isolation?: PiIsolation
   /** Absent: every tool Pi has. */
   tools?: PiToolLimit
   /** Orca's background-work bridge for this launch; absent when it could not be prepared. */
@@ -194,6 +197,7 @@ export function buildPiRpcLaunch(options: PiRpcLaunchOptions): ProviderProcessLa
       'rpc',
       ...args,
       ...(options.instructionsFile ? ['--append-system-prompt', options.instructionsFile] : []),
+      ...(options.isolation ? piIsolatedArgs(options.isolation) : []),
       ...(options.skillDirs ?? []).flatMap((dir) => ['--skill', dir]),
       // Plain names replace the whole selection, a resumed session's included, and leave MCP tools undeclared.
       ...(options.tools === 'read' ? ['--tools', PI_READ_TOOLS.join(','), '--no-mcp'] : []),
