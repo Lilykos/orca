@@ -240,9 +240,10 @@ export type AcpLaunchSpec = {
   /** Arguments that keep the host user's own agent config out of an isolated bot's chats, adding
    *  Orca's skills from `skillsFolders` and only the named MCP servers back in. */
   isolatedArgs?: (input: {
+    configDir: string
     skillsFolders: readonly string[]
     mcpServerNames: readonly string[]
-  }) => string[]
+  }) => string[] | Promise<string[]>
   /** Environment that does the same through the agent's own variables; `configDir` is a folder of
    *  the bot's own, empty at first, and `skillNames` are the skills of Orca's to keep. */
   isolatedEnv?: (input: {
@@ -326,6 +327,8 @@ export type AcpLaunchSpec = {
   prepareSessionStore?(input: {
     sessionId: string
     dataDirectory: string
+    /** The launch's arguments before this store's own. */
+    args?: readonly string[]
     accountHome?: AgentSessionAccountHome
     env: Readonly<Record<string, string>>
     antigravityChatAuth?: AntigravityChatAuthConfig

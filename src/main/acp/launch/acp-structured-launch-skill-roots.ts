@@ -89,15 +89,18 @@ export async function args(
   if (!linked.isolated || !spec.isolatedArgs) {
     return spec.args({ ...base, pluginDirs: skill?.pluginDirs ?? [] })
   }
+  const configDir = isolatedAgentConfigFolder(linked.isolated.orcaSkillsFolder)
+  await mkdir(configDir, { recursive: true })
   return [
     ...spec.args({ ...base, pluginDirs: [] }),
-    ...spec.isolatedArgs({
+    ...(await spec.isolatedArgs({
+      configDir,
       skillsFolders: [
         await linkIsolatedAgentsSkills(linked.isolated.orcaSkillsFolder),
         ...(skill?.loaded ?? []).map((root) => root.skillsRoot)
       ],
       mcpServerNames
-    })
+    }))
   ]
 }
 

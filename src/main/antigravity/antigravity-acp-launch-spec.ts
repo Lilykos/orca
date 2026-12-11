@@ -65,6 +65,7 @@ import {
   isAntigravityHostAccountHome
 } from './antigravity-host-acp'
 import { antigravityUserHome } from './antigravity-chat-user-skills'
+import { antigravityIsolatedArgs } from './antigravity-isolated-home'
 import {
   antigravityOwnPermissionGrantsFullAccess,
   readAntigravityConfiguredModel,
@@ -119,6 +120,7 @@ const ANTIGRAVITY_AGY_LAUNCH_SPEC = {
   ],
   userLaunchArgs: (tokens, env, cwd) =>
     resolveAntigravityUserLaunchArgs(tokens, antigravityUserHome(env), process.platform, cwd),
+  isolatedArgs: antigravityIsolatedArgs,
   ownPermissionGrantsFullAccess: (env) => antigravityOwnPermissionGrantsFullAccess(env),
   // Google sign-in (personal or Enterprise) shares agy's login and CLI model setting across homes.
   configuredModel: (env, auth) =>
@@ -263,6 +265,8 @@ const ANTIGRAVITY_AGY_ORCA_HOME_LAUNCH_SPEC: AcpLaunchSpec = {
       ? scrubAgyHostEnvironment(env, inherited)
       : scrubAgyOrcaHomeEnvironment(env, inherited, auth),
   dialect: ANTIGRAVITY_AGY_ORCA_HOME_DIALECT,
+  // That home's settings.json carries the saved method, which a bot home would lose.
+  isolatedArgs: undefined,
   account: antigravityAgyOrcaAccount
 }
 

@@ -122,8 +122,11 @@ async function applyAcpSessionStore<Launch extends StoreLaunchBase>(
   ) {
     return launch
   }
+  const prevCount = launch.sessionStoreArgs?.length ?? 0
+  const baseArgs = prevCount > 0 && launch.args ? launch.args.slice(0, -prevCount) : launch.args
   const store = await prepareSessionStore({
     sessionId: launch.sessionId,
+    ...(baseArgs ? { args: baseArgs } : {}),
     dataDirectory: launch.dataDirectory,
     accountHome: launch.accountHome,
     env: launch.env,
@@ -135,8 +138,6 @@ async function applyAcpSessionStore<Launch extends StoreLaunchBase>(
   if (store === 'keptOnly') {
     return { ...launch, kept: 'only' }
   }
-  const prevCount = launch.sessionStoreArgs?.length ?? 0
-  const baseArgs = prevCount > 0 && launch.args ? launch.args.slice(0, -prevCount) : launch.args
   const nextArgs = store?.args?.length ? store.args : undefined
   return {
     ...launch,

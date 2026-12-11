@@ -12,6 +12,7 @@ import type { AcpLaunchSpec } from '../acp/launch/acp-launch-contract'
 import { antigravityOrcaHomeFolder } from './antigravity-agy-orca-home'
 import { savedChatAuthOverridesAgyHost, savedChatAuthUsesAgyLogin } from './antigravity-chat-route'
 import { antigravityUserHome } from './antigravity-chat-user-skills'
+import { antigravityIsolatedHomeFromArgs } from './antigravity-isolated-home'
 import { isSafeAntigravityConversationId } from './antigravity-brain-paths'
 import { stageAntigravitySessionMigration } from './antigravity-session-migration'
 import {
@@ -32,14 +33,19 @@ const sessionSlotArgs = (geminiDir: string, appDataArg: string) => [
 function resolveAgyStoreContext(
   accountHome: AgentSessionAccountHome | undefined,
   env: Readonly<Record<string, string>>,
-  antigravityChatAuth?: AntigravityChatAuthConfig
+  antigravityChatAuth?: AntigravityChatAuthConfig,
+  args: readonly string[] = []
 ) {
   const userHome = antigravityUserHome(env)
-  const isOrcaOwnedHome = Boolean(accountHome && antigravityOrcaHomeFolder(accountHome))
+  const orcaHome = Boolean(accountHome && antigravityOrcaHomeFolder(accountHome))
+  // An isolated bot's launch names a home of its own, which its slot builds on like an Orca home.
+  const isolatedHome = orcaHome ? undefined : antigravityIsolatedHomeFromArgs(args)
+  const isOrcaOwnedHome = orcaHome || isolatedHome !== undefined
   const geminiDir =
-    isOrcaOwnedHome && accountHome && isLegacyAgentSessionAccountHome(accountHome)
+    isolatedHome ??
+    (isOrcaOwnedHome && accountHome && isLegacyAgentSessionAccountHome(accountHome)
       ? accountHome.path
-      : join(userHome, '.gemini')
+      : join(userHome, '.gemini'))
   return {
     userHome,
     isOrcaOwnedHome,
@@ -200,9 +206,10 @@ export const ANTIGRAVITY_SESSION_STORE_HOOKS: Pick<
     env,
     antigravityChatAuth,
     resumeNativeId,
+    args,
     assertCurrent
   }) => {
-    const ctx = resolveAgyStoreContext(accountHome, env, antigravityChatAuth)
+    const ctx = resolveAgyStoreContext(accountHome, env, antigravityChatAuth, args)
     const { appDataArg } = resolveAntigravitySessionSlot(dataDirectory, sessionId, ctx.geminiDir)
     const { commitMigration, discardMigration } = await prepareAntigravitySessionStore({
       ...ctx,
