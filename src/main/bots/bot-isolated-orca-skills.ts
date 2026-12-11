@@ -47,7 +47,7 @@ export function claudeUserSkillsFolder(configDir: string | undefined): string {
 
 /** Orca's skills in a Claude skills folder: bundled ones by name, and plugin ones by where they
  *  resolve. Each maps to its real folder. */
-async function orcaSkillsIn(
+export async function orcaSkillsIn(
   skillsFolder: string,
   pluginsFolder?: string
 ): Promise<Map<string, string>> {

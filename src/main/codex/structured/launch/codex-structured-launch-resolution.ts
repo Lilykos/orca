@@ -37,6 +37,7 @@ import { codexStructuredPermissionPolicy } from '../../../../shared/agent-launch
 import { codexArgsMcpServerNames, codexStructuredLaunchArgs } from './codex-structured-launch-args'
 import { codexReadOnlyThreadConfig } from '../prompts/codex-structured-read-only'
 import { codexOrcaHooksOffArgs } from './codex-structured-orca-hooks-off'
+import { isolatedCodexHome } from './codex-isolated-home'
 import { getSystemCodexHomePath } from '../../configuration/homes/codex-home-paths'
 import {
   LEGACY_NATIVE_CHAT_VISUALS_DIR_ENV,
@@ -160,7 +161,14 @@ export function codexStructuredLaunchPart(
     const model = record.options?.model
     const visuals = await basis.visuals()
     const launchDirectory = await basis.launchDirectory()
-    const selectedHome = await deps.prepareLaunchAccountHome?.(record, launchDirectory)
+    const linkedSkills = await basis.linkedSkills()
+    const hostSelected = await deps.prepareLaunchAccountHome?.(record, launchDirectory)
+    const selectedHome = linkedSkills.isolated
+      ? await isolatedCodexHome(linkedSkills.isolated.orcaSkillsFolder, {
+          selected: hostSelected ? requireLegacyAgentSessionAccountHome(hostSelected).path : '',
+          environment
+        })
+      : hostSelected
     const accountHome = selectedHome
       ? requireLegacyAgentSessionAccountHome(selectedHome)
       : recordHome
@@ -175,7 +183,6 @@ export function codexStructuredLaunchPart(
         toHome: accountHome.path
       })
     }
-    const linkedSkills = await basis.linkedSkills()
     const developerInstructions = await basis.instructions(
       linkedSkillsSection(linkedSkills.projects, [])
     )
