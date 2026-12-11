@@ -2,7 +2,11 @@ import { mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { isolatedClaudeSettings, linkIsolatedOrcaSkills } from './bot-isolated-orca-skills'
+import {
+  isolatedClaudeSettings,
+  linkIsolatedAgentsSkills,
+  linkIsolatedOrcaSkills
+} from './bot-isolated-orca-skills'
 
 let root = ''
 
@@ -63,5 +67,20 @@ describe('isolatedClaudeSettings', () => {
         join(home, '.claude', 'CLAUDE.md')
       ]
     })
+  })
+})
+
+describe('linkIsolatedAgentsSkills', () => {
+  it("keeps only Orca's skills from the shared agents folder, in the bot's own agents folder", async () => {
+    root = await mkdtemp(join(tmpdir(), 'orca-isolated-agents-skills-'))
+    const shared = join(root, 'home', '.agents', 'skills')
+    await skill(join(shared, 'orca-cli'))
+    await skill(join(shared, 'my-own-skill'))
+    const botFolder = join(root, 'bot')
+
+    const folder = await linkIsolatedAgentsSkills(botFolder, shared, join(root, 'plugins'))
+
+    expect(folder).toBe(join(botFolder, '.agents', 'skills'))
+    expect(await readdir(folder)).toEqual(['orca-cli'])
   })
 })

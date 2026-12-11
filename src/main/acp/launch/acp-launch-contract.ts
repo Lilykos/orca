@@ -237,6 +237,12 @@ export type AcpLaunchSpec = {
   modelConfigEfforts?: discoveryPolicy.AcpModelConfigEfforts
   /** Loads Orca's visuals skill and linked projects' skills; absent loads none. */
   skillRoots?: AcpSkillRootsLoader
+  /** Arguments that keep the host user's own agent config out of an isolated bot's chats, adding
+   *  Orca's skills from `skillsFolders` and only the named MCP servers back in. */
+  isolatedArgs?: (input: {
+    skillsFolders: readonly string[]
+    mcpServerNames: readonly string[]
+  }) => string[]
   /** The agent's own MCP servers to pass at session open (for agents that omit or skip them in ACP). */
   ownMcpServers?: AcpOwnMcpServersLoader
   /** Deliver synced host-list bridge entries directly at session open and silence the synced file bridges. */

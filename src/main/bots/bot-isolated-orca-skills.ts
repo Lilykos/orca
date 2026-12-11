@@ -83,6 +83,29 @@ export function linkIsolatedOrcaSkills(
   )
 }
 
+/** Where Orca installs its skills for every agent but Claude. */
+export function sharedAgentsSkillsFolder(home = homedir()): string {
+  return join(home, '.agents', 'skills')
+}
+
+/** The skills folder an isolated non-Claude agent loads, holding only Orca's skills. */
+export function isolatedAgentsSkillsFolder(botFolder: string): string {
+  return join(botFolder, '.agents', 'skills')
+}
+
+/** Brings the bot's agents skills folder to exactly Orca's skills from the shared agents folder. */
+export function linkIsolatedAgentsSkills(
+  botFolder: string,
+  sharedSkillsFolder = sharedAgentsSkillsFolder(),
+  pluginsFolder?: string
+): Promise<string> {
+  const folder = isolatedAgentsSkillsFolder(botFolder)
+  return serialized(botFolder, async () => {
+    await syncLinks(folder, await orcaSkillsIn(sharedSkillsFolder, pluginsFolder))
+    return folder
+  })
+}
+
 /** Claude's ancestor walk ignores setting sources, so a bot home under HOME still loads these. */
 async function hostClaudeMdExcludes(home: string): Promise<string[]> {
   const homes = new Set([home, await realpath(home).catch(() => home)])

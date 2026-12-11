@@ -3,7 +3,8 @@ import type { PrepareNativeChatVisuals } from '../../native-chat/conversation-fi
 import { resolveProviderChildEnv } from '../../provider-process/provider-process-launch'
 import type { AcpLaunchSpec } from './acp-launch-contract'
 import type { AcpSkillRootsLaunch } from './acp-skill-roots'
-import type { NativeChatSkillRoot } from '../../native-chat/native-chat-skill-roots'
+import type { LinkedSkills, NativeChatSkillRoot } from '../../native-chat/native-chat-skill-roots'
+import { linkIsolatedAgentsSkills } from '../../bots/bot-isolated-orca-skills'
 
 export type AcpLaunchVisualsDeps = {
   prepareVisuals?: PrepareNativeChatVisuals
@@ -67,4 +68,28 @@ export async function loadAcpSkillRoots(
     })
     return null
   }
+}
+
+/** The agent's own arguments; an isolated bot's skip the host user's config, and its skill roots
+ *  load by --skill, since an isolated agent drops the --plugin-dir ones. */
+export async function args(
+  spec: AcpLaunchSpec,
+  base: { fullAccess: boolean; additionalDirs: readonly string[]; model: string | undefined },
+  skill: AcpSkillRootsLaunch | null,
+  linked: LinkedSkills,
+  mcpServerNames: readonly string[]
+): Promise<string[]> {
+  if (!linked.isolated || !spec.isolatedArgs) {
+    return spec.args({ ...base, pluginDirs: skill?.pluginDirs ?? [] })
+  }
+  return [
+    ...spec.args({ ...base, pluginDirs: [] }),
+    ...spec.isolatedArgs({
+      skillsFolders: [
+        await linkIsolatedAgentsSkills(linked.isolated.orcaSkillsFolder),
+        ...(skill?.loaded ?? []).map((root) => root.skillsRoot)
+      ],
+      mcpServerNames
+    })
+  ]
 }

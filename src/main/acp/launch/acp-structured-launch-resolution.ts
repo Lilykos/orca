@@ -276,7 +276,13 @@ export function acpStructuredLaunchPart(
     const visualsPack = acpVisualsLaunch(spec, instructions, visualsLoaded)
     const { cliDirs: additionalDirs } = visualsPack
     const args = [
-      ...spec.args({ fullAccess, pluginDirs: skill?.pluginDirs ?? [], additionalDirs, model }),
+      ...(await skillRoots.args(
+        spec,
+        { fullAccess, additionalDirs, model },
+        skill,
+        linked,
+        orcaMcpServerNames
+      )),
       ...userArgs,
       ...(skill?.args ?? []),
       ...(instructions?.args ?? [])
