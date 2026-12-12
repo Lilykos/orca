@@ -274,15 +274,9 @@ export function acpStructuredLaunchPart(
     // before it opens; resumed chats apply their model through the session instead.
     const model = spec.launchesWithModel && !head ? record.options?.model : undefined
     const visualsPack = acpVisualsLaunch(spec, instructions, visualsLoaded)
-    const { cliDirs: additionalDirs } = visualsPack
+    const baseArgs = { fullAccess, additionalDirs: visualsPack.cliDirs, model }
     const args = [
-      ...(await skillRoots.args(
-        spec,
-        { fullAccess, additionalDirs, model },
-        skill,
-        linked,
-        orcaMcpServerNames
-      )),
+      ...(await skillRoots.args(spec, baseArgs, skill, linked, orcaMcpServerNames)),
       ...userArgs,
       ...(skill?.args ?? []),
       ...(instructions?.args ?? [])

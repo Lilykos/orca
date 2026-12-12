@@ -81,7 +81,7 @@ export async function loadAcpSkillRoots(
  *  load by --skill, since an isolated agent drops the --plugin-dir ones. */
 export async function args(
   spec: AcpLaunchSpec,
-  base: { fullAccess: boolean; additionalDirs: readonly string[]; model: string | undefined },
+  base: { fullAccess: boolean; additionalDirs?: readonly string[]; model: string | undefined },
   skill: AcpSkillRootsLaunch | null,
   linked: LinkedSkills,
   mcpServerNames: readonly string[]

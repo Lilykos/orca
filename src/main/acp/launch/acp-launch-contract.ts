@@ -8,6 +8,11 @@ import type { AgentChatPermissionMode } from '../../../shared/agent-launch/permi
 import type { ManagedRuntime } from '../../node-runtime/managed-runtime-release'
 import type { AgentCliMinimumVersionPolicy } from '../../agent-launch/preflight/agent-cli-minimum-version'
 import type { AcpSkillRootsLoader } from './acp-skill-roots'
+import type {
+  IsolatedArgsBuilder,
+  IsolatedConfigPreparer,
+  IsolatedEnvBuilder
+} from './acp-isolated-args'
 import type { AcpInstructionsDelivery } from './acp-instructions'
 import type {
   StructuredAgentSessionHistory,
@@ -239,23 +244,12 @@ export type AcpLaunchSpec = {
   skillRoots?: AcpSkillRootsLoader
   /** Arguments that keep the host user's own agent config out of an isolated bot's chats, adding
    *  Orca's skills from `skillsFolders` and only the named MCP servers back in. */
-  isolatedArgs?: (input: {
-    configDir: string
-    skillsFolders: readonly string[]
-    mcpServerNames: readonly string[]
-  }) => string[] | Promise<string[]>
+  isolatedArgs?: IsolatedArgsBuilder
   /** Environment that does the same through the agent's own variables; `configDir` is a folder of
    *  the bot's own, empty at first, and `skillNames` are the skills of Orca's to keep. */
-  isolatedEnv?: (input: {
-    configDir: string
-    inlineConfig: string | undefined
-    skillNames: readonly string[]
-  }) => Record<string, string>
+  isolatedEnv?: IsolatedEnvBuilder
   /** Fills an isolated bot's `configDir` with what of the host's config the bot still needs. */
-  prepareIsolatedConfig?: (input: {
-    configDir: string
-    env: Readonly<Record<string, string>>
-  }) => Promise<void>
+  prepareIsolatedConfig?: IsolatedConfigPreparer
   /** The agent's own MCP servers to pass at session open (for agents that omit or skip them in ACP). */
   ownMcpServers?: AcpOwnMcpServersLoader
   /** Deliver synced host-list bridge entries directly at session open and silence the synced file bridges. */

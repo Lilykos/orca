@@ -1,6 +1,23 @@
 // What an isolated bot's ACP agent skips from its host user's own config, per agent.
 import { readOpenCodeInlineConfig } from '../../opencode/opencode-inline-config'
 
+export type IsolatedArgsBuilder = (input: {
+  configDir: string
+  skillsFolders: readonly string[]
+  mcpServerNames: readonly string[]
+}) => string[] | Promise<string[]>
+
+export type IsolatedEnvBuilder = (input: {
+  configDir: string
+  inlineConfig: string | undefined
+  skillNames: readonly string[]
+}) => Record<string, string>
+
+export type IsolatedConfigPreparer = (input: {
+  configDir: string
+  env: Readonly<Record<string, string>>
+}) => Promise<void>
+
 // A name no server has, so an agent with no Orca servers still loads none of the host's.
 const NO_MCP_SERVER = 'orca-no-host-mcp-servers'
 
