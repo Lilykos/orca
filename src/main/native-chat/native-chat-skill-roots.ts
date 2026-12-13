@@ -32,7 +32,7 @@ export type LinkedSkills = {
   root: (NativeChatSkillRoot & { linksOut: true }) | null
   projects: readonly LinkedSkillProject[]
   /** The bot skips its host's user-level Claude config; Orca's own skills load from this folder. */
-  isolated?: { orcaSkillsFolder: string }
+  isolated?: { orcaSkillsFolder: string; botFolder: string }
 }
 
 export const NO_LINKED_SKILLS: LinkedSkills = { root: null, projects: [] }

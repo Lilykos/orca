@@ -62,7 +62,10 @@ export function claudeAtRestDiscovery(deps: AtRestDiscoveryDeps) {
         visuals: visuals && { pluginDir: plugins ? visuals.pluginDir : null },
         linkedRoot: linked.root,
         isolated: linked.isolated
-          ? { ...linked.isolated, settings: await isolatedClaudeSettings(configuredArgs) }
+          ? {
+              ...linked.isolated,
+              settings: await isolatedClaudeSettings(configuredArgs, linked.isolated.botFolder)
+            }
           : null
       })
     )

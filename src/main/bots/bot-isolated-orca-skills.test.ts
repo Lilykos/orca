@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   isolatedClaudeSettings,
@@ -46,27 +46,38 @@ describe('linkIsolatedOrcaSkills', () => {
 })
 
 describe('isolatedClaudeSettings', () => {
-  it("excludes the host's CLAUDE.md files and keeps the user's own settings and excludes", async () => {
+  it("excludes the host's CLAUDE.md, CLAUDE.local.md and rules above the bot, keeping the user's settings and the bot's own CLAUDE.md", async () => {
     root = await mkdtemp(join(tmpdir(), 'iso-settings-'))
     const home = await realpath(root)
     const link = join(root, 'link')
     await symlink(home, link)
+    const bot = join(home, '.orca', 'bots', 'b')
     const merged = JSON.parse(
       await isolatedClaudeSettings(
         ['--settings', '{"model":"x","claudeMdExcludes":["/mine/CLAUDE.md"]}'],
+        bot,
         link
       )
     )
-    expect(merged).toEqual({
-      model: 'x',
-      claudeMdExcludes: [
+    const level = (dir: string) => [
+      join(dir, 'CLAUDE.md'),
+      join(dir, 'CLAUDE.local.md'),
+      join(dir, '.claude', 'CLAUDE.md'),
+      `${dir.replaceAll('\\', '/')}/.claude/rules/**`
+    ]
+    expect(merged.model).toBe('x')
+    expect(merged.claudeMdExcludes).toEqual(
+      expect.arrayContaining([
         '/mine/CLAUDE.md',
-        join(link, 'CLAUDE.md'),
-        join(link, '.claude', 'CLAUDE.md'),
-        join(home, 'CLAUDE.md'),
-        join(home, '.claude', 'CLAUDE.md')
-      ]
-    })
+        ...level(link),
+        ...level(home),
+        ...level(join(home, '.orca')),
+        ...level(join(home, '.orca', 'bots')),
+        ...level(dirname(home)),
+        join(bot, 'CLAUDE.local.md')
+      ])
+    )
+    expect(merged.claudeMdExcludes).not.toContain(join(bot, 'CLAUDE.md'))
   })
 })
 

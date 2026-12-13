@@ -2,13 +2,14 @@
 // orchestration, ...). They reach a chat today only through the user's Claude skills folder, so
 // this folder links in just those, for Claude to load as an added directory.
 import { homedir } from 'node:os'
-import { join, sep } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { readdir, readFile, realpath } from 'node:fs/promises'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import type { Bot } from '../../shared/bot-types'
 import type { LinkedSkills } from '../native-chat/native-chat-skill-roots'
 import { claudeStructuredLaunchArgs } from '../claude/structured/launch/claude-structured-launch-args'
+import { botHomeFolder } from './bot-home'
 import { serialized, syncLinks } from './bot-skill-projects'
 
 let bundledNames: Promise<ReadonlySet<string>> | null = null
@@ -32,11 +33,17 @@ export function botIsolatedOrcaSkillsFolder(botId: string): string {
 
 /** An isolated bot's chats skip the host's user-level Claude config, even without linked skills. */
 export function withBotIsolation(
-  bot: Pick<Bot, 'id' | 'isolatedAgentConfig'>,
+  bot: Pick<Bot, 'id' | 'folder' | 'isolatedAgentConfig'>,
   linked: LinkedSkills
 ): LinkedSkills {
   return bot.isolatedAgentConfig === true
-    ? { ...linked, isolated: { orcaSkillsFolder: botIsolatedOrcaSkillsFolder(bot.id) } }
+    ? {
+        ...linked,
+        isolated: {
+          orcaSkillsFolder: botIsolatedOrcaSkillsFolder(bot.id),
+          botFolder: botHomeFolder(bot)
+        }
+      }
     : linked
 }
 
@@ -111,16 +118,37 @@ export function linkIsolatedAgentsSkills(
   })
 }
 
-/** Claude's ancestor walk ignores setting sources, so a bot home under HOME still loads these. */
-async function hostClaudeMdExcludes(home: string): Promise<string[]> {
-  const homes = new Set([home, await realpath(home).catch(() => home)])
-  return [...homes].flatMap((dir) => [join(dir, 'CLAUDE.md'), join(dir, '.claude', 'CLAUDE.md')])
+/** Claude's ancestor walk ignores setting sources, so a bot home still loads its host's CLAUDE.md,
+ *  CLAUDE.local.md and rules from every parent folder and from the user's ~/.claude. The bot's own
+ *  CLAUDE.md stays; managed policy can't be excluded. */
+async function hostClaudeMdExcludes(home: string, botFolder: string): Promise<string[]> {
+  const real = (path: string) => realpath(path).catch(() => path)
+  const bots = new Set([botFolder, await real(botFolder)])
+  const levels = new Set([home, await real(home)])
+  for (const bot of bots) {
+    for (let dir = dirname(bot); ; dir = dirname(dir)) {
+      levels.add(dir)
+      if (dirname(dir) === dir) {
+        break
+      }
+    }
+  }
+  return [
+    ...[...levels].flatMap((dir) => [
+      join(dir, 'CLAUDE.md'),
+      join(dir, 'CLAUDE.local.md'),
+      join(dir, '.claude', 'CLAUDE.md'),
+      join(dir, '.claude', 'rules', '**').replaceAll('\\', '/')
+    ]),
+    ...[...bots].map((dir) => join(dir, 'CLAUDE.local.md'))
+  ]
 }
 
 /** The launch's `--settings` with the host's CLAUDE.md files excluded, merged into the user's own
  *  `--settings`, which would otherwise replace ours. */
 export async function isolatedClaudeSettings(
   configuredArgs: readonly string[],
+  botFolder: string,
   home = homedir()
 ): Promise<string> {
   const existing = claudeStructuredLaunchArgs(configuredArgs).extraArgs.settings
@@ -141,6 +169,6 @@ export async function isolatedClaudeSettings(
   const prior = Array.isArray(base.claudeMdExcludes) ? base.claudeMdExcludes : []
   return JSON.stringify({
     ...base,
-    claudeMdExcludes: [...prior, ...(await hostClaudeMdExcludes(home))]
+    claudeMdExcludes: [...prior, ...(await hostClaudeMdExcludes(home, botFolder))]
   })
 }

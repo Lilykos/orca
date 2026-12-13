@@ -187,7 +187,10 @@ export function claudeStructuredLaunchPart(
       },
       linkedRoot: linked.root,
       isolated: linked.isolated
-        ? { ...linked.isolated, settings: await isolatedClaudeSettings(launchArgs) }
+        ? {
+            ...linked.isolated,
+            settings: await isolatedClaudeSettings(launchArgs, linked.isolated.botFolder)
+          }
         : null
     })
     const permission = claudeStructuredPermissionOptions(basis.permissionMode ?? 'ask')
