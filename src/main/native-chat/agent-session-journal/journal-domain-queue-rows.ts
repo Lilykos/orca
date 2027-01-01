@@ -152,3 +152,37 @@ export function placeJournalDomainQueueRow(
     messageId
   )
 }
+
+/** After every returned or held send that was sent earlier, else ahead of the queue with `room` slots. */
+export function unsentJournalDomainQueuePosition(
+  db: Database.Database,
+  target: Target,
+  sentSequence: number,
+  room: number
+): number {
+  const prefix = [target.sessionId, target.epoch] as const
+  const earlier = db
+    .prepare(`SELECT MAX(card.position) AS position FROM journal_queue_cards AS card
+      WHERE card.session_id=? AND card.epoch=? AND card.state IN ('waiting','returned')
+        AND (card.state='returned' OR EXISTS(SELECT 1 FROM journal_submission_attempts AS attempt
+          WHERE attempt.session_id=card.session_id AND attempt.epoch=card.epoch
+            AND attempt.message_id=card.message_id AND attempt.current=1))
+        AND (json_extract(card.payload_json,'$.queuedAt.epoch') IS NOT card.epoch
+          OR json_extract(card.payload_json,'$.queuedAt.sequence')<?)`)
+    .get(...prefix, sentSequence)?.position
+  if (earlier == null) {
+    const first = db
+      .prepare(
+        'SELECT MIN(position) AS position FROM journal_queue_cards WHERE session_id=? AND epoch=?'
+      )
+      .get(...prefix)
+    return Math.min(0, Number(first?.position ?? 0)) - room
+  }
+  const after = Number(earlier)
+  const next = db
+    .prepare(
+      'SELECT MIN(position) AS position FROM journal_queue_cards WHERE session_id=? AND epoch=? AND position>?'
+    )
+    .get(...prefix, after)?.position
+  return next == null ? after + 1 : Math.min(after + 1, (after + Number(next)) / 2)
+}

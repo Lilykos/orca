@@ -26,6 +26,7 @@ import {
 import { readJournalDomainDispatchItem } from '../dispatch/journal-domain-dispatch-placement'
 import { writeJournalDomainCurrentItem } from '../items/journal-domain-current-item'
 import { insertJournalDomainQueueRow, journalDomainQueueRow } from '../journal-domain-queue-rows'
+import { applyJournalDomainLifecycle } from '../item-lifecycle/journal-domain-lifecycle'
 import { ensureAgentSessionAttachmentClaimTables } from '../../agent-session-attachments/agent-session-attachment-claims'
 import type { JournalWriterOperation } from '../writing/journal-writer-command'
 import type { ResolveDispatchInput } from '../journal-store-contracts'
@@ -259,6 +260,45 @@ it('fronts current unlinked sends while preserving an explicit linked card and r
   f.restart()
   f.recover({ kind: 'hold-unsent', fence: 1, hold: { cause: 'hostRestarted' } }, f.head())
   expect(order()).toEqual(['A', 'B', 'H', 'C'])
+})
+
+it('keeps messages that fail or are held one after another in the order they were sent', () => {
+  const f = fixture()
+  f.seed('waiting')
+  const failStart = (id: string) => {
+    f.admit(id)
+    f.transaction(() =>
+      applyJournalDomainLifecycle(
+        f.db,
+        target,
+        {
+          settlementId: `start-failure:${id}`,
+          fence: 1,
+          recovered: true,
+          keepFailedStart: true,
+          mutations: [],
+          dispatches: [{ clientMessageId: id, fence: 1, state: 'rejected', ...failure }]
+        },
+        now + 20
+      )
+    )
+  }
+  const holdAtRestart = (id: string) => {
+    f.admit(id)
+    f.recover({ kind: 'hold-unsent', fence: 1, hold: { cause: 'hostRestarted' } }, f.head())
+  }
+  failStart('first')
+  failStart('second')
+  holdAtRestart('third')
+  holdAtRestart('fourth')
+  failStart('fifth')
+  f.restart()
+  expect(
+    f.db
+      .prepare('SELECT message_id FROM journal_queue_cards ORDER BY position,message_id')
+      .all()
+      .map((row) => row.message_id)
+  ).toEqual(['first', 'second', 'third', 'fourth', 'fifth', 'waiting'])
 })
 
 it('keeps only admitted personal input or commands and never defaults an unknown source to personal', () => {
