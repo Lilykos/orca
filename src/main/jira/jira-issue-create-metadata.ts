@@ -1,4 +1,4 @@
-import { requireStrictJiraSite } from './jira-read-failure'
+import { getErrorStatus, requireStrictJiraSite } from './jira-read-failure'
 import type {
   JiraCreateField,
   JiraIssueType,
@@ -6,7 +6,7 @@ import type {
   JiraUser
 } from '#shared/jira/jira-types'
 import { acquire, release } from './request-queue'
-import { apiBasePath, jiraRequest } from './authenticated-request'
+import { apiBasePath, jiraRequest, type JiraClientForSite } from './authenticated-request'
 import { clearToken, getClients, isAuthError } from './client'
 import {
   getCreateFieldRecords,
@@ -17,11 +17,43 @@ import {
 } from './jira-issue-mapping'
 import {
   asFiniteNumber,
+  asIdentifier,
   fetchPagedRecords,
   shouldFetchNextPage,
   type JiraPagedResponse,
   type JiraRecord
 } from './jira-record-pages'
+
+type JiraLegacyCreateMeta = { projects?: { issuetypes?: JiraRecord[] }[] }
+
+/** Jira Server before 8.4 has no per-project createmeta paths; rethrows the 404 when legacy has no match. */
+async function fetchLegacyIssueTypes(
+  entry: JiraClientForSite,
+  projectIdOrKey: string,
+  error: unknown,
+  issueTypeId?: string
+): Promise<JiraRecord[]> {
+  if (entry.site.authType !== 'server' || getErrorStatus(error) !== 404) {
+    throw error
+  }
+  const params = new URLSearchParams({
+    [/^\d+$/.test(projectIdOrKey) ? 'projectIds' : 'projectKeys']: projectIdOrKey,
+    ...(issueTypeId ? { issuetypeIds: issueTypeId } : {}),
+    expand: issueTypeId ? 'projects.issuetypes.fields' : 'projects.issuetypes'
+  })
+  const response = await jiraRequest<JiraLegacyCreateMeta>(
+    entry,
+    `${apiBasePath(entry.site)}/issue/createmeta?${params.toString()}`
+  ).catch((legacyError: unknown) => {
+    // Jira 9 removed the legacy path, so its 404 would mask the real one.
+    throw getErrorStatus(legacyError) === 404 ? error : legacyError
+  })
+  const issueTypes = response.projects?.[0]?.issuetypes
+  if (!issueTypes) {
+    throw error
+  }
+  return issueTypes
+}
 
 export async function listIssueTypes(
   projectIdOrKey: string,
@@ -45,7 +77,7 @@ export async function listIssueTypes(
       return `${apiBasePath(entry.site)}/issue/createmeta/${encodeURIComponent(
         projectIdOrKey
       )}/issuetypes?${params.toString()}`
-    })
+    }).catch((error: unknown) => fetchLegacyIssueTypes(entry, projectIdOrKey, error))
     return issueTypes.map(mapIssueType)
   } catch (error) {
     if (isAuthError(error)) {
@@ -86,7 +118,14 @@ export async function listCreateFields(
         `${apiBasePath(entry.site)}/issue/createmeta/${encodeURIComponent(
           projectIdOrKey
         )}/issuetypes/${encodeURIComponent(issueTypeId)}?${params.toString()}`
-      )
+      ).catch(async (error: unknown): Promise<JiraPagedResponse<JiraRecord>> => {
+        const issueTypes = await fetchLegacyIssueTypes(entry, projectIdOrKey, error, issueTypeId)
+        const issueType = issueTypes.find((type) => asIdentifier(type.id) === issueTypeId)
+        if (!issueType) {
+          throw error
+        }
+        return { fields: issueType.fields as Record<string, JiraRecord>, isLast: true }
+      })
       const records = getCreateFieldRecords(response)
       fields.push(
         ...records
