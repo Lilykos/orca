@@ -45,9 +45,8 @@ const WATCH_SIZE_SCRIPT = `(() => {
       state.timer = 0
       if (!document.documentElement) return
       const fit = measureAt('min-content')
-      const width = Math.ceil(fit.width)
-      const rect = width > MAX_WIDTH ? measureAt(MAX_WIDTH + 'px') : fit
-      const size = { width, height: Math.ceil(rect.height) }
+      const rect = fit.width > MAX_WIDTH ? measureAt(MAX_WIDTH + 'px') : fit
+      const size = { width: fit.width, height: rect.height }
       state.pending = size.width + 'x' + size.height === state.reported ? null : size
       deliver()
     }
@@ -84,8 +83,9 @@ function parseBrowserExtensionPopupSize(value: unknown): Size | null {
 }
 
 /**
- * Hands `apply` every new size of the popup's current document until `isCurrent` turns false or
- * the document goes away. Resolves once the first size was applied (or none could be measured).
+ * Hands `apply` every new size (in unrounded CSS pixels) of the popup's current document until
+ * `isCurrent` turns false or the document goes away. Resolves once the first size was applied (or
+ * none could be measured).
  */
 export function watchBrowserExtensionPopupSize(
   contents: Electron.WebContents,

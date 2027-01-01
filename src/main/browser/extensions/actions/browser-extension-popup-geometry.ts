@@ -3,22 +3,29 @@ import type { BrowserExtensionAnchorRect } from '#shared/browser/extensions/brow
 type Rect = { x: number; y: number; width: number; height: number }
 type Size = { width: number; height: number }
 
-/** Chrome's action popup limits. */
+/** Chrome's action popup limits, for a page at 100% zoom. */
 const BROWSER_EXTENSION_POPUP_MIN: Size = { width: 25, height: 25 }
 export const BROWSER_EXTENSION_POPUP_MAX: Size = { width: 800, height: 600 }
 const ANCHOR_GAP_PX = 2
 
-export function clampBrowserExtensionPopupSize(size: Size): Size {
-  const clamp = (value: number, min: number, max: number): number =>
-    Math.round(Math.min(max, Math.max(min, Number.isFinite(value) ? value : min)))
-  return {
-    width: clamp(size.width, BROWSER_EXTENSION_POPUP_MIN.width, BROWSER_EXTENSION_POPUP_MAX.width),
-    height: clamp(
-      size.height,
-      BROWSER_EXTENSION_POPUP_MIN.height,
-      BROWSER_EXTENSION_POPUP_MAX.height
-    )
+/**
+ * The window size for a page measured in CSS pixels. The maximum scales with the page's zoom so a
+ * zoomed popup still fits, but never grows past the work area.
+ */
+export function clampBrowserExtensionPopupSize(
+  size: Size,
+  zoomFactor: number,
+  workArea: Size
+): Size {
+  const fit = (side: keyof Size): number => {
+    const min = BROWSER_EXTENSION_POPUP_MIN[side]
+    const max = BROWSER_EXTENSION_POPUP_MAX[side]
+    const scaled = Math.min(max, size[side]) * zoomFactor
+    const limited = Math.min(scaled, Math.max(max, workArea[side]))
+    // Why round up: a fraction short adds scrollbars. The slack absorbs float noise, which would grow 100vh pages.
+    return Math.max(min, Math.ceil(limited - 0.001))
   }
+  return { width: fit('width'), height: fit('height') }
 }
 
 /** A renderer CSS-pixel rect in screen coordinates, given the window's content bounds and zoom. */

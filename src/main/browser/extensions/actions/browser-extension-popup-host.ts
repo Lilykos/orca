@@ -150,7 +150,11 @@ export function openBrowserExtensionPopup(options: BrowserExtensionPopupOptions)
       () => generation === watchGeneration && !window.isDestroyed(),
       (size) =>
         window.setBounds(
-          placeBrowserExtensionPopup(anchor, clampBrowserExtensionPopupSize(size), workArea)
+          placeBrowserExtensionPopup(
+            anchor,
+            clampBrowserExtensionPopupSize(size, contents.getZoomFactor(), workArea),
+            workArea
+          )
         )
     )
   }
