@@ -24,7 +24,8 @@ import {
   type JiraRecord
 } from './jira-record-pages'
 
-type JiraLegacyCreateMeta = { projects?: { issuetypes?: JiraRecord[] }[] }
+type JiraLegacyIssueType = JiraRecord & { fields?: Record<string, JiraRecord> }
+type JiraLegacyCreateMeta = { projects?: { issuetypes?: JiraLegacyIssueType[] }[] }
 
 /** Jira Server before 8.4 has no per-project createmeta paths; rethrows the 404 when legacy has no match. */
 async function fetchLegacyIssueTypes(
@@ -32,7 +33,7 @@ async function fetchLegacyIssueTypes(
   projectIdOrKey: string,
   error: unknown,
   issueTypeId?: string
-): Promise<JiraRecord[]> {
+): Promise<JiraLegacyIssueType[]> {
   if (entry.site.authType !== 'server' || getErrorStatus(error) !== 404) {
     throw error
   }
@@ -124,7 +125,7 @@ export async function listCreateFields(
         if (!issueType) {
           throw error
         }
-        return { fields: issueType.fields as Record<string, JiraRecord>, isLast: true }
+        return { fields: issueType.fields, isLast: true }
       })
       const records = getCreateFieldRecords(response)
       fields.push(
