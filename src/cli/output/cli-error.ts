@@ -170,9 +170,8 @@ export function reportCliError(error: unknown, json: boolean, context: CliErrorC
           ? JSON.stringify(response)
           : JSON.stringify(response, null, 2)
     )
-    if (concise) {
-      console.error(formatOrchestrationErrorLine(response.error.code, response.error.message))
-    }
+    // Chained commands often discard stdout, which would hide why this one failed.
+    console.error(formatOrchestrationErrorLine(response.error.code, response.error.message))
   } else if (concise) {
     // Recovery detail goes to stdout so stderr stays the one-line failure.
     const [first = '', ...detail] = formatCliError(error, context).split(/\r?\n/)

@@ -533,7 +533,7 @@ describe('thrown errors keep the error shape', () => {
       if (code) {
         expect(output).toMatchObject({ error: { code } })
       }
-      expect(result.err).toEqual([])
+      expect(result.err).toEqual([expect.stringMatching(/^error: invalid_argument: .+/)])
     })
   }
 
@@ -555,7 +555,7 @@ describe('thrown errors keep the error shape', () => {
         error: { code: 'invalid_argument', message: RETRY_REQUEST_ID_GUIDANCE }
       })
       expect(result.json()).not.toHaveProperty('result')
-      expect(result.err).toEqual([])
+      expect(result.err).toEqual([`error: invalid_argument: ${RETRY_REQUEST_ID_GUIDANCE}`])
     })
   }
 
@@ -571,7 +571,7 @@ describe('thrown errors keep the error shape', () => {
       error: { code: 'session_tool_caller_missing' }
     })
     expect(result.json()).not.toHaveProperty('result')
-    expect(result.err).toEqual([])
+    expect(result.err).toEqual([expect.stringMatching(/^error: session_tool_caller_missing: .+/)])
   })
 
   for (const [name, answer, code] of [
@@ -592,7 +592,7 @@ describe('thrown errors keep the error shape', () => {
       expect(result.probes).toEqual([])
       expect(result.json()).toMatchObject({ ok: false, error: { code } })
       expect(result.json()).not.toHaveProperty('result')
-      expect(result.err).toEqual([])
+      expect(result.err).toEqual([expect.stringMatching(`^error: ${code}: .+`)])
     })
   }
 
@@ -605,7 +605,7 @@ describe('thrown errors keep the error shape', () => {
       expect(full.targets).toHaveLength(1)
       expect(full.json()).toMatchObject({ ok: false, error })
       expect(full.json()).not.toHaveProperty('result')
-      expect(full.err).toEqual([])
+      expect(full.err).toEqual([`error: ${code}: denied`])
       const concise = await run(['worker-release', '--dispatch', 'd1', '--json'])
       expect(concise.targets).toHaveLength(1)
       expect(concise.json()).toEqual({ ok: false, error: expect.objectContaining({ code }) })
@@ -631,7 +631,9 @@ describe('thrown errors keep the error shape', () => {
       }
     })
     expect(output).not.toHaveProperty('result')
-    expect(result.err).toEqual([])
+    expect(result.err).toEqual([
+      `error: dispatch_not_found: No dispatch d1. Orchestration mutation request ID: ${requestId}.`
+    ])
   })
 
   for (const explicit of [true, false]) {
@@ -677,7 +679,7 @@ describe('thrown errors keep the error shape', () => {
       const retryArgs: unknown[] = Array.isArray(retry) ? retry : []
       expect(retryArgs.slice(-2)).toEqual(['--retry-request', requestId])
       expect(retryArgs.filter((arg) => arg === '--retry-request')).toHaveLength(1)
-      expect(result.err).toEqual([])
+      expect(result.err).toEqual([expect.stringMatching(/^error: runtime_unavailable: .+/)])
     })
   }
 
@@ -691,7 +693,9 @@ describe('thrown errors keep the error shape', () => {
     expect(at(output, 'error', 'code')).toBe('orchestration_migration_required')
     expect(at(output, 'error', 'data', 'recovery')).toBeUndefined()
     expect(output).not.toHaveProperty('result')
-    expect(result.err).toEqual([])
+    expect(result.err).toEqual([
+      expect.stringMatching(/^error: orchestration_migration_required: .+/)
+    ])
   })
 })
 
